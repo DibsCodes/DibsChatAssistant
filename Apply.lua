@@ -167,6 +167,36 @@ local function FixPosition(frame, id, window, force, dry)
 	return (samePlace and sameSize) and 0 or 1
 end
 
+-- The main window. Edit Mode places it from your layout; this moves the frame only and leaves the
+-- layout alone. Edit Mode's own SetPoint and ClearAllPoints are skipped (the *Base originals are used)
+-- so that its manager isn't touched from addon code.
+function DCA:FixMainPlacement(window, dry)
+	if not (window and window.point and window.width) then
+		return 0
+	end
+	if EditModeManagerFrame and EditModeManagerFrame.IsEditModeActive and EditModeManagerFrame:IsEditModeActive() then
+		return 0
+	end
+	local point, x, y, width, height = self:GetMainPlacement()
+	if point == window.point and Near(x, window.x, 0.001) and Near(y, window.y, 0.001)
+		and Near(width, window.width, 1) and Near(height, window.height, 1) then
+		return 0
+	end
+	if dry then
+		return 1
+	end
+	local frame = ChatFrame1
+	local clear = frame.ClearAllPointsBase or frame.ClearAllPoints
+	local setPoint = frame.SetPointBase or frame.SetPoint
+	clear(frame)
+	setPoint(frame, window.point, UIParent, window.point, window.x * GetScreenWidth(), window.y * GetScreenHeight())
+	frame:SetSize(window.width, window.height)
+	if FCF_DockUpdate then
+		FCF_DockUpdate()
+	end
+	return 1
+end
+
 -- What a window listens to -----------------------------------------------------------------------
 
 -- Returns the number of changes, and whether a channel could not be added yet (not joined yet).
@@ -290,8 +320,9 @@ function DCA:Apply(profile, opts)
 			end
 		end
 
-		-- Tab order, then floating windows' place and size.
+		-- Tab order, the main window's place and size, then floating windows' place and size.
 		changes = changes + FixDock(self, profile, dry)
+		changes = changes + self:FixMainPlacement(profile.windows[1], dry)
 		for id, window in pairs(profile.windows) do
 			local frame = self:GetChatFrame(id)
 			if frame and not window.docked then
@@ -397,8 +428,23 @@ function DCA:PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
 		return
 	end
 	-- Give the game a moment to finish setting up chat and joining the zone channels.
+	self.loginTime = GetTime()
 	C_Timer.After(3, function()
 		self:Run(nil, why)
+	end)
+end
+
+-- Edit Mode can load its layout after the login pass and put the main window back where the layout has
+-- it, so for a short while after login, put it where the profile has it again.
+function DCA:EDIT_MODE_LAYOUTS_UPDATED()
+	if not self.loginTime or GetTime() - self.loginTime > 20 then
+		return
+	end
+	C_Timer.After(0.5, function()
+		local profile = self:GetActiveProfile()
+		if profile and not InCombatLockdown() then
+			self:FixMainPlacement(profile.windows[1])
+		end
 	end)
 end
 
@@ -411,4 +457,24 @@ function DCA:PLAYER_REGEN_ENABLED()
 	end
 end
 
+-- After Edit Mode closes, ask what to do if the main window no longer sits where the profile has it.
+-- The check waits a moment, so Edit Mode has finished putting its frames in place.
+function DCA:OnEditModeExit()
+	C_Timer.After(0.5, function()
+		local profile = self:GetActiveProfile()
+		local window = profile and profile.windows and profile.windows[1]
+		if not (window and window.point) or InCombatLockdown() then
+			return
+		end
+		if self:FixMainPlacement(window, true) > 0 and self.ShowEditModePopup then
+			self:ShowEditModePopup(self:GetActiveProfileName())
+		end
+	end)
+end
+
+if EventRegistry and EventRegistry.RegisterCallback then
+	EventRegistry:RegisterCallback("EditMode.Exit", function() DCA:OnEditModeExit() end, DCA)
+end
+
 DCA.events:RegisterEvent("PLAYER_ENTERING_WORLD")
+DCA.events:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")

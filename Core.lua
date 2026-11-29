@@ -2,7 +2,7 @@
 --
 -- DibsChatAssistantDB (account):
 --   profiles[name] = profile (see Snapshot.lua for its shape)
---   options = { onReload = bool, announce = bool }
+--   options = { onReload, announce, showMinimap, minimapAngle }
 -- DibsChatAssistantCharDB (character):
 --   profile = name of the profile this character uses, or nil for none
 
@@ -19,6 +19,8 @@ DCA.MAX_WINDOWS = (Constants and Constants.ChatFrameConstants and Constants.Chat
 local DEFAULT_OPTIONS = {
 	onReload = false, -- also check after /reload, not only at login
 	announce = true,  -- print a line in chat when something was changed
+	showMinimap = true, -- the minimap button
+	minimapAngle = 190, -- its place: degrees anticlockwise from 3 o'clock (left, clear of DibsUI's at 225)
 }
 
 function DCA:Print(message)
@@ -120,6 +122,23 @@ function DCA:UpdateProfile(name)
 	local fresh = self:Capture()
 	fresh.created = self.db.profiles[name].created or fresh.created
 	self.db.profiles[name] = fresh
+	self:FireChanged()
+	return true
+end
+
+-- Overwrites only the main window's place and size in a profile with where it is now.
+function DCA:UpdateMainPlacement(name)
+	local profile = self.db.profiles[name]
+	local window = profile and profile.windows and profile.windows[1]
+	if not window then
+		return false
+	end
+	local point, x, y, width, height = self:GetMainPlacement()
+	if not point then
+		return false
+	end
+	window.point, window.x, window.y, window.width, window.height = point, x, y, width, height
+	profile.updated = time()
 	self:FireChanged()
 	return true
 end

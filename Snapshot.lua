@@ -106,6 +106,29 @@ function DCA:GetJoinedChannels()
 	return list
 end
 
+-- The main window's place, in the same form the game uses for floating windows: the nearest screen
+-- corner, offsets as fractions of the screen, and size.
+function DCA:GetMainPlacement()
+	local frame = ChatFrame1
+	local left, bottom, width, height = frame:GetLeft(), frame:GetBottom(), frame:GetWidth(), frame:GetHeight()
+	if not (left and bottom and width and height) then
+		return nil
+	end
+	local screenWidth, screenHeight = GetScreenWidth(), GetScreenHeight()
+	local horiz, vert, x, y
+	if left + width / 2 > screenWidth / 2 then
+		horiz, x = "RIGHT", (left + width - screenWidth) / screenWidth
+	else
+		horiz, x = "LEFT", left / screenWidth
+	end
+	if bottom + height / 2 > screenHeight / 2 then
+		vert, y = "TOP", (bottom + height - screenHeight) / screenHeight
+	else
+		vert, y = "BOTTOM", bottom / screenHeight
+	end
+	return vert .. horiz, x, y, math.floor(width + 0.5), math.floor(height + 0.5)
+end
+
 function DCA:Capture()
 	local now = time()
 	local profile = { created = now, updated = now, windows = {}, channels = self:GetJoinedChannels() }
@@ -122,6 +145,11 @@ function DCA:Capture()
 			}
 			if id == 1 then
 				window.docked = 1 -- the main window always leads the tab row
+				-- Its place and size belong to Edit Mode, so read them off the frame itself.
+				local point, x, y, width, height = self:GetMainPlacement()
+				if point then
+					window.point, window.x, window.y, window.width, window.height = point, x, y, width, height
+				end
 			end
 			if not window.docked then
 				local point, x, y = GetChatWindowSavedPosition(id)
@@ -157,61 +185,38 @@ local function PointLabel(point)
 	return labels[point] or (point and point:lower()) or "where you left it"
 end
 
--- A readable summary of a profile.
-function DCA:Describe(profile)
-	if not profile then
-		return ""
+-- What the window lists for one chat window: where it is, its channels, what it shows.
+function DCA:DescribeWindow(id, window)
+	local where
+	if id == 1 and window.width then
+		where = ("Main window · %s · %d × %d"):format(PointLabel(window.point), window.width, window.height)
+	elseif window.docked then
+		where = ("Tab %d"):format(window.docked)
+	elseif window.width then
+		where = ("Floating · %s · %d × %d"):format(PointLabel(window.point), window.width, window.height)
+	else
+		where = "Floating"
 	end
-	local gold, grey = "|cffffd100", "|cff9d9d9d"
-	local lines = {}
 
+	if self:IsCombatLog(id) then
+		return { where = where, combatLog = true }
+	end
+	local messages = {}
+	for _, group in ipairs(window.messages or {}) do
+		messages[#messages + 1] = MessageLabel(group)
+	end
+	return {
+		where = where,
+		channels = #(window.channels or {}) > 0 and table.concat(window.channels, ", ") or nil,
+		shows = #messages > 0 and table.concat(messages, ", ") or nil,
+	}
+end
+
+-- The joined channels as "1. General  ·  2. Trade".
+function DCA:DescribeChannels(profile)
 	local joined = {}
 	for _, channel in ipairs(profile.channels or {}) do
 		joined[#joined + 1] = ("%d. %s"):format(channel.num, channel.name)
 	end
-	lines[#lines + 1] = gold .. "Channels joined:|r " .. (#joined > 0 and table.concat(joined, ",  ") or grey .. "none|r")
-	lines[#lines + 1] = " "
-
-	local ids = {}
-	for id in pairs(profile.windows or {}) do
-		ids[#ids + 1] = id
-	end
-	table.sort(ids)
-
-	for _, id in ipairs(ids) do
-		local window = profile.windows[id]
-		local where
-		if window.docked then
-			where = ("tab %d"):format(window.docked)
-		elseif window.width then
-			where = ("floating, %s, %d x %d"):format(PointLabel(window.point), window.width, window.height)
-		else
-			where = "floating"
-		end
-		lines[#lines + 1] = ("%sWindow %d: %s|r  %s(%s)|r"):format(gold, id, window.name or "?", grey, where)
-
-		if self:IsCombatLog(id) then
-			lines[#lines + 1] = "   " .. grey .. "Combat log: its filters are left alone|r"
-		else
-			local channels = window.channels or {}
-			lines[#lines + 1] = "   Channels: " .. (#channels > 0 and table.concat(channels, ", ") or grey .. "none|r")
-			local messages = {}
-			for _, group in ipairs(window.messages or {}) do
-				messages[#messages + 1] = MessageLabel(group)
-			end
-			lines[#lines + 1] = "   Shows: " .. (#messages > 0 and table.concat(messages, ", ") or grey .. "nothing|r")
-		end
-		lines[#lines + 1] = " "
-	end
-
-	local closed = {}
-	for id = 1, self.MAX_WINDOWS do
-		if not (profile.windows or {})[id] then
-			closed[#closed + 1] = tostring(id)
-		end
-	end
-	if #closed > 0 then
-		lines[#lines + 1] = grey .. "Closed: window " .. table.concat(closed, ", ") .. "|r"
-	end
-	return table.concat(lines, "\n")
+	return #joined > 0 and table.concat(joined, "  ·  ") or nil
 end

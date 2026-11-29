@@ -10,6 +10,7 @@ This addon is in early development.
   - which chat windows are open
   - each window's name
   - whether it's a tab in the main chat or floats on its own (and, for floating windows, where it sits and how big it is)
+  - where the main chat window sits and how big it is. If it isn't where the profile has it when you leave Edit Mode, a popup asks whether to update the profile or put it back
   - the channels (General, Trade, your own channels) and message types (Say, Guild, Loot, Experience…) each window shows
   - the channels you were in
 - **One profile per character.** Profiles are shared by every character on your account. Each character picks which one it uses, or none.
@@ -19,7 +20,7 @@ This addon is in early development.
 
 - `/dca` opens the window. Set your chat up how you like it, press **New**, and name the profile.
 - **Save chat** saves your chat as it is now into the chosen profile. **Apply now** (or `/dca apply`) sets your chat to match the profile straight away.
-- You can also open it from Options > AddOns > Dibs Chat Assistant.
+- You can also open it with the minimap button (drag it to move it; turn it off in the window's Options), or from Options > AddOns > Dibs Chat Assistant.
 
 ## Install
 

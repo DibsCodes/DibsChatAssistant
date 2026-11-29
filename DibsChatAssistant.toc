@@ -6,8 +6,10 @@
 ## SavedVariables: DibsChatAssistantDB
 ## SavedVariablesPerCharacter: DibsChatAssistantCharDB
 ## IconTexture: Interface\AddOns\DibsChatAssistant\Media\AddonIcon
+## X-Curse-Project-ID: 1838945
 
 Core.lua
 Snapshot.lua
 Apply.lua
 UI.lua
+Minimap.lua
