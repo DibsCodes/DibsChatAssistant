@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Dibs Chat Assistant
+## Author: Dibs
+## Version: 0.1.0
+## Notes: Save your chat windows and their channels as profiles, and have them set back the same way each time you log in. /dca
+## SavedVariables: DibsChatAssistantDB
+## SavedVariablesPerCharacter: DibsChatAssistantCharDB
+## IconTexture: Interface\AddOns\DibsChatAssistant\Media\AddonIcon
+
+Core.lua
+Snapshot.lua
+Apply.lua
+UI.lua

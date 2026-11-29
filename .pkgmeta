@@ -1,0 +1,11 @@
+# CurseForge packaging. The addon's files sit at the root of the repository, so the package is a single
+# DibsChatAssistant folder holding them. The docs and source art are for development, not the game.
+package-as: DibsChatAssistant
+
+ignore:
+  - docs
+  - art
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
